@@ -211,11 +211,18 @@ export const addAppExtensionsPackage = (
   const products = objects.XCSwiftPackageProductDependency;
   const target = objects.PBXNativeTarget[targetUUID];
   const packageComment = `XCRemoteSwiftPackageReference "${NS_SPM_PACKAGE_NAME}"`;
+  const normalizeURL = (url?: string) =>
+    url
+      ?.replace(/"/g, '')
+      .replace(/\/$/, '')
+      .replace(/\.git$/, '')
+      .toLowerCase();
 
   let packageUUID = Object.keys(packages).find(
     (key) =>
       !key.endsWith('_comment') &&
-      packages[key].repositoryURL?.replace(/"/g, '') === NS_SPM_PACKAGE_URL
+      normalizeURL(packages[key].repositoryURL) ===
+        normalizeURL(NS_SPM_PACKAGE_URL)
   );
 
   const isLinked = (target.packageProductDependencies ?? []).some(

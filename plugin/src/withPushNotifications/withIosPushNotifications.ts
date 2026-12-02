@@ -133,7 +133,9 @@ const withXcodeUpdates: ConfigPlugin<ConfigPluginPropsWithDefaults> = (
     const xcodeProject = newConfig.modResults;
 
     if (xcodeProject.pbxTargetByName(NS_TARGET_NAME)) {
-      console.log(`${NS_TARGET_NAME} already exists in project. Skipping...`);
+      console.log(
+        `${NS_TARGET_NAME} already exists in project. Skipping target creation...`
+      );
       const targetUUID = getNotificationServiceTargetUUID(xcodeProject);
       if (targetUUID) {
         addAppExtensionsPackage(xcodeProject, targetUUID);
@@ -185,13 +187,11 @@ const withRemoveServiceFromPodfile: ConfigPlugin<
   ConfigPluginPropsWithDefaults
 > = (config) => {
   return withPodfile(config, (newConfig) => {
-    const { contents } = newConfig.modResults;
-    const serviceTarget = contents.match(
-      new RegExp(`\\n*target '${NS_TARGET_NAME}' do\\n[\\s\\S]*?\\n\\s*end\\b`)
-    )?.[0];
-    if (serviceTarget?.includes(NS_POD)) {
-      newConfig.modResults.contents = contents.replace(serviceTarget, '');
-    }
+    newConfig.modResults.contents = newConfig.modResults.contents.replace(
+      new RegExp(`\\n*^target '${NS_TARGET_NAME}' do$[\\s\\S]*?^end$`, 'gm'),
+      (serviceTarget: string) =>
+        serviceTarget.includes(NS_POD) ? '' : serviceTarget
+    );
 
     return newConfig;
   });

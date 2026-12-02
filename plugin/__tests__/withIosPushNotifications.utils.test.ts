@@ -147,7 +147,7 @@ describe('addAppExtensionsPackage', () => {
     objects.XCRemoteSwiftPackageReference = {
       EXISTING: {
         isa: 'XCRemoteSwiftPackageReference',
-        repositoryURL: `"${NS_SPM_PACKAGE_URL}"`,
+        repositoryURL: `"${NS_SPM_PACKAGE_URL.replace(/\.git$/, '/')}"`,
         requirement: { kind: 'upToNextMajorVersion', minimumVersion: '6.0.0' },
       },
       EXISTING_comment: 'XCRemoteSwiftPackageReference "iterable-swift-sdk"',

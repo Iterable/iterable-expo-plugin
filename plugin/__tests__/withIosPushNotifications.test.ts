@@ -202,6 +202,34 @@ end`,
       expect(modifiedPodfile.modResults.contents).toBe(contents);
     });
 
+    it('should not remove content past the end of an empty notification service target', async () => {
+      const config = createTestConfig();
+      const props: ConfigPluginProps = {
+        autoConfigurePushNotifications: true,
+      };
+      const contents = `target '${NS_TARGET_NAME}' do\nend\n\ntarget 'Other' do\n  pod '${NS_POD}'\nend`;
+      const result = withIterable(config, props) as WithIterableResult;
+      const modifiedPodfile = await result.mods.ios.podfile(
+        createMockPodfileConfig({ contents })
+      );
+      expect(modifiedPodfile.modResults.contents).toBe(contents);
+    });
+
+    it('should remove the whole notification service target when it has nested blocks', async () => {
+      const config = createTestConfig();
+      const props: ConfigPluginProps = {
+        autoConfigurePushNotifications: true,
+      };
+      const podfileStart = `target 'App' do\nend`;
+      const result = withIterable(config, props) as WithIterableResult;
+      const modifiedPodfile = await result.mods.ios.podfile(
+        createMockPodfileConfig({
+          contents: `${podfileStart}\n\ntarget '${NS_TARGET_NAME}' do\n  pod '${NS_POD}'\n  if ENV['X']\n    puts 'x'\n  end\nend\n`,
+        })
+      );
+      expect(modifiedPodfile.modResults.contents).toBe(`${podfileStart}\n`);
+    });
+
     it('should create the notification service folder if it does not exist', async () => {
       const config = createTestConfig();
       const props: ConfigPluginProps = {
