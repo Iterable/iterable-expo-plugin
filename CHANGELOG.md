@@ -17,7 +17,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   versions of this plugin.
 - `ExpoAdapterIterable` now finds `IterableSDK` when
   `@iterable/react-native-sdk` installs it through Swift Package Manager
-  (4.0.0 and later). It still builds with 3.x, which uses the pod.
+  (4.1.0 and later). It still builds with 3.x and 4.0.x, which use the pod.
 - Widened the `@iterable/react-native-sdk` peer dependency to
   `^3.0.0 || ^4.0.0`.
 
