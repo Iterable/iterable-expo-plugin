@@ -20,10 +20,12 @@ import {
   NS_TARGET_NAME,
 } from './withIosPushNotifications.constants';
 import {
+  addAppExtensionsPackage,
   addBuildPhases,
   addNotificationServiceGroup,
   addNotificationServiceTarget,
   createFileIfNoneExists,
+  getNotificationServiceTargetUUID,
   updateBuildSettings,
 } from './withIosPushNotifications.utils';
 
@@ -132,6 +134,10 @@ const withXcodeUpdates: ConfigPlugin<ConfigPluginPropsWithDefaults> = (
 
     if (xcodeProject.pbxTargetByName(NS_TARGET_NAME)) {
       console.log(`${NS_TARGET_NAME} already exists in project. Skipping...`);
+      const targetUUID = getNotificationServiceTargetUUID(xcodeProject);
+      if (targetUUID) {
+        addAppExtensionsPackage(xcodeProject, targetUUID);
+      }
       return newConfig;
     }
 
@@ -150,6 +156,7 @@ const withXcodeUpdates: ConfigPlugin<ConfigPluginPropsWithDefaults> = (
       addNotificationServiceGroup(xcodeProject);
       updateBuildSettings(xcodeProject);
       addBuildPhases(xcodeProject, richPushTarget.uuid);
+      addAppExtensionsPackage(xcodeProject, richPushTarget.uuid);
     }
 
     return newConfig;
@@ -171,23 +178,19 @@ const withAddNotificationService: ConfigPlugin<
 };
 
 /**
- * Adds the notification service pod to the podfile and ensures it uses our sdk
- * @see Step 3.5.7 of https://support.iterable.com/hc/en-us/articles/360045714132-Installing-Iterable-s-React-Native-SDK#step-3-5-set-up-support-for-push-notifications
+ * Removes the notification service target that earlier versions of this plugin
+ * added to the podfile. Keeping it would link `IterableAppExtensions` twice.
  */
-const withAddServiceToPodfile: ConfigPlugin<ConfigPluginPropsWithDefaults> = (
-  config
-) => {
+const withRemoveServiceFromPodfile: ConfigPlugin<
+  ConfigPluginPropsWithDefaults
+> = (config) => {
   return withPodfile(config, (newConfig) => {
     const { contents } = newConfig.modResults;
-    if (!contents.includes(NS_POD)) {
-      newConfig.modResults.contents =
-        contents +
-        `
-target '${NS_TARGET_NAME}' do
-    use_frameworks! :linkage => podfile_properties['ios.useFrameworks'].to_sym if podfile_properties['ios.useFrameworks']
-    use_frameworks! :linkage => ENV['USE_FRAMEWORKS'].to_sym if ENV['USE_FRAMEWORKS']
-    pod '${NS_POD}'
-end`;
+    const serviceTarget = contents.match(
+      new RegExp(`\\n*target '${NS_TARGET_NAME}' do\\n[\\s\\S]*?\\n\\s*end\\b`)
+    )?.[0];
+    if (serviceTarget?.includes(NS_POD)) {
+      newConfig.modResults.contents = contents.replace(serviceTarget, '');
     }
 
     return newConfig;
@@ -205,7 +208,7 @@ export const withIosPushNotifications: ConfigPlugin<
     [withCapabilities, props],
     [withBackgroundModes, props],
     [withAddNotificationService, props],
-    [withAddServiceToPodfile, props],
+    [withRemoveServiceFromPodfile, props],
   ]);
 };
 

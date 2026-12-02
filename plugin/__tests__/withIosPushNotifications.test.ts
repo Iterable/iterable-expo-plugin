@@ -21,6 +21,7 @@ import {
   NS_MAIN_FILE_NAME,
   NS_PLIST_FILE_NAME,
   NS_POD,
+  NS_SPM_PRODUCT,
   NS_TARGET_NAME,
 } from '../src/withPushNotifications/withIosPushNotifications.constants';
 
@@ -35,6 +36,8 @@ jest.mock('xcode', () => ({
           PBXContainerItemProxy: {},
           PBXGroup: {},
           XCBuildConfiguration: {},
+          PBXBuildFile: {},
+          PBXNativeTarget: { 'test-target-uuid': {} },
         },
       },
     },
@@ -42,6 +45,9 @@ jest.mock('xcode', () => ({
     addPbxGroup: jest.fn().mockReturnValue({ uuid: 'test-group-uuid' }),
     addToPbxGroup: jest.fn(),
     addBuildPhase: jest.fn(),
+    generateUuid: jest.fn().mockImplementation(() => `uuid-${Math.random()}`),
+    getFirstProject: jest.fn().mockReturnValue({ firstProject: {} }),
+    pbxFrameworksBuildPhaseObj: jest.fn().mockReturnValue({ files: [] }),
   })),
 }));
 
@@ -149,7 +155,7 @@ describe('withIosPushNotifications', () => {
       ).toEqual(1);
     });
 
-    it('should add the notification to the podfile if it does not exist', async () => {
+    it('should not add the notification service pod to the podfile', async () => {
       const config = createTestConfig();
       const props: ConfigPluginProps = {
         autoConfigurePushNotifications: true,
@@ -158,31 +164,42 @@ describe('withIosPushNotifications', () => {
       const modifiedPodfile = await result.mods.ios.podfile(
         createMockPodfileConfig()
       );
-      expect(modifiedPodfile.modResults.contents).toContain(NS_TARGET_NAME);
-      expect(modifiedPodfile.modResults.contents).toContain(NS_POD);
+      expect(modifiedPodfile.modResults.contents).not.toContain(NS_TARGET_NAME);
+      expect(modifiedPodfile.modResults.contents).not.toContain(NS_POD);
     });
 
-    it('should not add the notification to the podfile if it already exists', async () => {
+    it('should remove the notification service target added by earlier versions', async () => {
       const config = createTestConfig();
       const props: ConfigPluginProps = {
         autoConfigurePushNotifications: true,
       };
+      const podfileStart = `target 'App' do\n  use_expo_modules!\nend`;
       const result = withIterable(config, props) as WithIterableResult;
       const modifiedPodfile = await result.mods.ios.podfile(
         createMockPodfileConfig({
-          contents: `
-          target '${NS_TARGET_NAME}' do
-            use_frameworks!
-            pod '${NS_POD}'
-          end
-          `,
+          contents: `${podfileStart}
+
+target '${NS_TARGET_NAME}' do
+    use_frameworks! :linkage => podfile_properties['ios.useFrameworks'].to_sym if podfile_properties['ios.useFrameworks']
+    use_frameworks! :linkage => ENV['USE_FRAMEWORKS'].to_sym if ENV['USE_FRAMEWORKS']
+    pod '${NS_POD}'
+end`,
         })
       );
-      const { contents } = modifiedPodfile.modResults;
-      const count = (str: string, word: string) =>
-        (str.match(new RegExp(word, 'g')) || []).length;
-      expect(count(contents, NS_TARGET_NAME)).toBe(1);
-      expect(count(contents, NS_POD)).toBe(1);
+      expect(modifiedPodfile.modResults.contents).toBe(podfileStart);
+    });
+
+    it('should keep a notification service target that does not use the Iterable pod', async () => {
+      const config = createTestConfig();
+      const props: ConfigPluginProps = {
+        autoConfigurePushNotifications: true,
+      };
+      const contents = `target '${NS_TARGET_NAME}' do\n  pod 'Other'\nend`;
+      const result = withIterable(config, props) as WithIterableResult;
+      const modifiedPodfile = await result.mods.ios.podfile(
+        createMockPodfileConfig({ contents })
+      );
+      expect(modifiedPodfile.modResults.contents).toBe(contents);
     });
 
     it('should create the notification service folder if it does not exist', async () => {
@@ -296,6 +313,57 @@ describe('withIosPushNotifications', () => {
       expect(mockXcodeProject.addTarget).not.toHaveBeenCalled();
       expect(mockXcodeProject.addPbxGroup).not.toHaveBeenCalled();
       expect(mockXcodeProject.addBuildPhase).not.toHaveBeenCalled();
+    });
+
+    it('should link IterableAppExtensions to an existing notification service target', async () => {
+      const config = createTestConfig();
+      const props: ConfigPluginProps = {
+        autoConfigurePushNotifications: true,
+      };
+      const result = withIterable(config, props) as WithIterableResult;
+      const xcodeMod = result.mods.ios.xcodeproj as Mod<any>;
+      const mockXcodeProject = new XcodeProject();
+      (mockXcodeProject.pbxTargetByName as jest.Mock).mockReturnValue({});
+      const objects = mockXcodeProject.hash.project.objects;
+      objects.PBXNativeTarget = {
+        'existing-target': {},
+        'existing-target_comment': NS_TARGET_NAME,
+      };
+
+      await xcodeMod(createMockXcodeConfig(mockXcodeProject));
+
+      const [dependency] =
+        objects.PBXNativeTarget['existing-target'].packageProductDependencies;
+      expect(
+        objects.XCSwiftPackageProductDependency[dependency.value].productName
+      ).toBe(NS_SPM_PRODUCT);
+      expect(mockXcodeProject.pbxFrameworksBuildPhaseObj).toHaveBeenCalledWith(
+        'existing-target'
+      );
+    });
+
+    it('should link IterableAppExtensions to a new notification service target', async () => {
+      const config = createTestConfig();
+      const props: ConfigPluginProps = {
+        autoConfigurePushNotifications: true,
+      };
+      const result = withIterable(config, props) as WithIterableResult;
+      const xcodeMod = result.mods.ios.xcodeproj as Mod<any>;
+      const mockXcodeProject = new XcodeProject();
+      (mockXcodeProject.pbxTargetByName as jest.Mock).mockReturnValue(null);
+      (mockXcodeProject.pbxGroupByName as jest.Mock).mockReturnValue(null);
+
+      await xcodeMod(createMockXcodeConfig(mockXcodeProject));
+
+      const objects = mockXcodeProject.hash.project.objects;
+      const [dependency] =
+        objects.PBXNativeTarget['test-target-uuid'].packageProductDependencies;
+      expect(
+        objects.XCSwiftPackageProductDependency[dependency.value].productName
+      ).toBe(NS_SPM_PRODUCT);
+      expect(mockXcodeProject.pbxFrameworksBuildPhaseObj).toHaveBeenCalledWith(
+        'test-target-uuid'
+      );
     });
 
     it('should create new xcode project target and group if they do not exist', async () => {

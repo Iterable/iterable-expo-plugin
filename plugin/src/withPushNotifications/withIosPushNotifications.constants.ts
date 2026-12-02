@@ -18,10 +18,29 @@ export const NS_FILES = [
 ];
 
 /**
- * The Iterable pod that is require for the notification service to process
- * Iterable push notifications.
+ * The Iterable pod that earlier versions of this plugin added to the
+ * notification service target in the Podfile. It is removed when found, as the
+ * notification service now gets `IterableAppExtensions` through Swift Package
+ * Manager.
  */
 export const NS_POD = 'Iterable-iOS-AppExtensions';
+
+/** The Swift package that provides `IterableAppExtensions` */
+export const NS_SPM_PACKAGE_URL =
+  'https://github.com/Iterable/iterable-swift-sdk.git';
+
+/** The name Xcode shows for the Swift package */
+export const NS_SPM_PACKAGE_NAME = 'iterable-swift-sdk';
+
+/**
+ * The minimum version of the Swift package, up to the next major version. The
+ * range must include the version that `@iterable/react-native-sdk` pins in its
+ * podspec, as Xcode resolves a single version for the whole workspace.
+ */
+export const NS_SPM_MIN_VERSION = '6.7.5';
+
+/** The Swift package product the notification service links */
+export const NS_SPM_PRODUCT = 'IterableAppExtensions';
 
 /** The content of the notification service's main file */
 export const NS_MAIN_FILE_CONTENT = `import UserNotifications
