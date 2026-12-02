@@ -407,7 +407,8 @@ If you encounter the error "Signing for 'IterableExpoRichPush' requires a develo
   plugin added `pod 'Iterable-iOS-AppExtensions'` to the `Podfile`; `expo
   prebuild` now removes that target block. `@iterable/react-native-sdk` 4.0.0
   and later install the iOS SDK through Swift Package Manager and require this
-  version of the plugin.
+  version of the plugin and Xcode 26 or later (pick an EAS Build image with
+  Xcode 26+).
 
 ## 🎉 Features
 
