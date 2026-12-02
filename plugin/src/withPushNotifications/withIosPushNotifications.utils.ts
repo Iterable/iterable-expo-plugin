@@ -4,6 +4,10 @@ import {
   NS_ENTITLEMENTS_FILE_NAME,
   NS_FILES,
   NS_MAIN_FILE_NAME,
+  NS_SPM_MIN_VERSION,
+  NS_SPM_PACKAGE_NAME,
+  NS_SPM_PACKAGE_URL,
+  NS_SPM_PRODUCT,
   NS_TARGET_NAME,
 } from './withIosPushNotifications.constants';
 
@@ -171,4 +175,108 @@ export const addBuildPhases = (
     'Frameworks',
     targetUUID
   );
+};
+
+/**
+ * Get the UUID of the notification service target
+ * @param xcodeProject - The Xcode project
+ * @returns The target UUID, or `undefined` if the target does not exist
+ */
+export const getNotificationServiceTargetUUID = (
+  xcodeProject: XcodeProject
+): string | undefined => {
+  const targets = xcodeProject.hash.project.objects.PBXNativeTarget ?? {};
+  return Object.keys(targets)
+    .find((key) => key.endsWith('_comment') && targets[key] === NS_TARGET_NAME)
+    ?.replace(/_comment$/, '');
+};
+
+/**
+ * Link the `IterableAppExtensions` Swift package product to the notification
+ * service target. Adds the package reference to the project if it is missing.
+ * Does nothing if the target already links the product.
+ * @param xcodeProject - The Xcode project
+ * @param targetUUID - The notification service target UUID
+ */
+export const addAppExtensionsPackage = (
+  xcodeProject: XcodeProject,
+  targetUUID: string
+) => {
+  const objects = xcodeProject.hash.project.objects;
+  objects.XCRemoteSwiftPackageReference =
+    objects.XCRemoteSwiftPackageReference || {};
+  objects.XCSwiftPackageProductDependency =
+    objects.XCSwiftPackageProductDependency || {};
+  const packages = objects.XCRemoteSwiftPackageReference;
+  const products = objects.XCSwiftPackageProductDependency;
+  const target = objects.PBXNativeTarget[targetUUID];
+  const packageComment = `XCRemoteSwiftPackageReference "${NS_SPM_PACKAGE_NAME}"`;
+  const normalizeURL = (url?: string) =>
+    url
+      ?.replace(/"/g, '')
+      .replace(/\/$/, '')
+      .replace(/\.git$/, '')
+      .toLowerCase();
+
+  let packageUUID = Object.keys(packages).find(
+    (key) =>
+      !key.endsWith('_comment') &&
+      normalizeURL(packages[key].repositoryURL) ===
+        normalizeURL(NS_SPM_PACKAGE_URL)
+  );
+
+  const isLinked = (target.packageProductDependencies ?? []).some(
+    ({ value }: { value: string }) =>
+      products[value]?.package === packageUUID &&
+      products[value]?.productName === NS_SPM_PRODUCT
+  );
+  if (packageUUID && isLinked) {
+    return;
+  }
+
+  if (!packageUUID) {
+    packageUUID = xcodeProject.generateUuid() as string;
+    packages[packageUUID] = {
+      isa: 'XCRemoteSwiftPackageReference',
+      repositoryURL: `"${NS_SPM_PACKAGE_URL}"`,
+      requirement: {
+        kind: 'upToNextMajorVersion',
+        minimumVersion: NS_SPM_MIN_VERSION,
+      },
+    };
+    packages[`${packageUUID}_comment`] = packageComment;
+
+    const project = xcodeProject.getFirstProject().firstProject;
+    project.packageReferences = project.packageReferences || [];
+    project.packageReferences.push({
+      value: packageUUID,
+      comment: packageComment,
+    });
+  }
+
+  const productUUID = xcodeProject.generateUuid() as string;
+  products[productUUID] = {
+    isa: 'XCSwiftPackageProductDependency',
+    package: packageUUID,
+    package_comment: packageComment,
+    productName: NS_SPM_PRODUCT,
+  };
+  products[`${productUUID}_comment`] = NS_SPM_PRODUCT;
+  target.packageProductDependencies = target.packageProductDependencies || [];
+  target.packageProductDependencies.push({
+    value: productUUID,
+    comment: NS_SPM_PRODUCT,
+  });
+
+  const buildFileUUID = xcodeProject.generateUuid() as string;
+  const buildFileComment = `${NS_SPM_PRODUCT} in Frameworks`;
+  objects.PBXBuildFile[buildFileUUID] = {
+    isa: 'PBXBuildFile',
+    productRef: productUUID,
+    productRef_comment: NS_SPM_PRODUCT,
+  };
+  objects.PBXBuildFile[`${buildFileUUID}_comment`] = buildFileComment;
+  xcodeProject
+    .pbxFrameworksBuildPhaseObj(targetUUID)
+    .files.push({ value: buildFileUUID, comment: buildFileComment });
 };

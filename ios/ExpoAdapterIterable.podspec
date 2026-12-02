@@ -19,8 +19,13 @@ Pod::Spec.new do |s|
   s.dependency 'Iterable-React-Native-SDK'
 
   # Swift/Objective-C compatibility
+  # Iterable-React-Native-SDK pulls IterableSDK in through Swift Package
+  # Manager, which builds its module into the shared products directory. Search
+  # it the same way React Native's spm_dependency does, without linking a
+  # second copy of IterableSDK.
   s.pod_target_xcconfig = {
     'DEFINES_MODULE' => 'YES',
+    'SWIFT_INCLUDE_PATHS' => '$(inherited) ${SYMROOT}/${CONFIGURATION}${EFFECTIVE_PLATFORM_NAME}/',
   }
 
   if !$ExpoUseSources&.include?(package['name']) && ENV['EXPO_USE_SOURCE'].to_i == 0 && File.exist?("#{s.name}.xcframework") && Gem::Version.new(Pod::VERSION) >= Gem::Version.new('1.10.0')

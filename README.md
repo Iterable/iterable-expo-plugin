@@ -387,8 +387,8 @@ If you encounter the error "Signing for 'IterableExpoRichPush' requires a develo
   changes to those directories will be overwritten on the next build.
 - This plugin has been tested on Expo SDK 55 with React Native 0.83.2 and
   `@iterable/react-native-sdk` **3.2.1**. While it may work on previous Expo
-  versions, they are not supported. The peer dependency remains `^3.0.0`, so
-  apps on RN SDK 3.0.x and 3.1.x remain valid consumers.
+  versions, they are not supported. The peer dependency is
+  `^3.0.0 || ^4.0.0`, so apps on RN SDK 3.0.x and 3.1.x remain valid consumers.
 - On **Xcode 27**, Xcode rejects CocoaPods resource-bundle targets that inherit
   an iOS deployment target below 15.0 (for example `IterableSDKResources` at
   12.0 from Iterable-iOS-SDK). During `expo prebuild`, this plugin injects a
@@ -399,6 +399,16 @@ If you encounter the error "Signing for 'IterableExpoRichPush' requires a develo
   marker `@iterable/expo-plugin: IPHONEOS deployment target lift for Xcode 27`.
   The existing fmt C++17 workaround for Xcode 26.4+ is injected separately and
   remains in place.
+- CocoaPods trunk is read-only, so `Iterable-iOS-AppExtensions` **6.7.5** is the
+  last version published there. The `IterableExpoRichPush` notification service
+  extension now links the `IterableAppExtensions` product of
+  `https://github.com/Iterable/iterable-swift-sdk.git` through Swift Package
+  Manager, up to the next major version from 6.7.5. Earlier versions of this
+  plugin added `pod 'Iterable-iOS-AppExtensions'` to the `Podfile`; `expo
+  prebuild` now removes that target block. `@iterable/react-native-sdk` 4.1.0
+  and later install the iOS SDK through Swift Package Manager and require this
+  version of the plugin and Xcode 26 or later (pick an EAS Build image with
+  Xcode 26+).
 
 ## 🎉 Features
 
@@ -409,7 +419,8 @@ The plugin automatically configures push notifications for both iOS and Android 
 #### iOS
 
 - Adds bridge to native Iterable code
-- Sets up notification service extension
+- Sets up notification service extension, linking `IterableAppExtensions`
+  through Swift Package Manager
 - Configures required entitlements
 - Handles notification permissions
 

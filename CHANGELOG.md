@@ -8,6 +8,19 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+- The `IterableExpoRichPush` notification service extension now links
+  `IterableAppExtensions` from `iterable-swift-sdk` through Swift Package
+  Manager instead of the `Iterable-iOS-AppExtensions` pod, because CocoaPods
+  trunk is read-only and 6.7.5 is the last version published there (SDK-873).
+  `expo prebuild` removes the extension's `Podfile` target added by earlier
+  versions of this plugin.
+- `ExpoAdapterIterable` now finds `IterableSDK` when
+  `@iterable/react-native-sdk` installs it through Swift Package Manager
+  (4.1.0 and later). It still builds with 3.x and 4.0.x, which use the pod.
+- Widened the `@iterable/react-native-sdk` peer dependency to
+  `^3.0.0 || ^4.0.0`.
+
 ## [1.1.1] - 2026-11-16
 
 ### Added
