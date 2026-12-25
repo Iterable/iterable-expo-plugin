@@ -18,7 +18,7 @@ export const NS_FILES = [
 ];
 
 /**
- * The Iterable pod that is require for the notification service to process
+ * The Iterable pod that is required for the notification service to process
  * Iterable push notifications.
  */
 export const NS_POD = 'Iterable-iOS-AppExtensions';
